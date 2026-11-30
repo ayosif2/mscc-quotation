@@ -2,6 +2,7 @@
 // Split out of app.jsx in v2.0.0 — the code itself is unchanged.
 import { useState, useEffect } from "react";
 import { generateExcelExport } from "../exports/excel.js";
+import { generateDetailedExcel } from "../exports/detailedExcel.js";
 import { ClientBoM, exportBOMCSV, exportDetailedCSV, exportPartNumCSV, exportQuotationCSV, generateBOMPDF, generateDetailedPDF, generateIssueSlipPDF, generatePDF, generatePartNumPDF } from "../exports/pdf.js";
 import { API, LS, MIN_PW, apiCall, checkConnection, failMsg, isAdmin, useConnStatus } from "../lib/api.js";
 import { APP_VERSION, LOGO_URL, SITE_URL, VERSION_URL } from "../lib/constants.js";
@@ -54,6 +55,12 @@ export function PrintModal({project,rev,settings,onClose}){
     catch(e){ setXlsxErr(e.message||"Could not generate the Excel file."); }
     finally{ setXlsxBusy(false); }
   };
+  const doDetailedExcel=async()=>{
+    setXlsxErr("");setXlsxBusy(true);
+    try{ await generateDetailedExcel(project,rev); onClose(); }
+    catch(e){ setXlsxErr(e.message||"Could not generate the Excel file."); }
+    finally{ setXlsxBusy(false); }
+  };
   const warn=<div style={{background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:"6px",padding:"10px 14px",marginBottom:14,fontSize:13,color:"#ea580c"}}>⚠️ This document is for <strong>internal use only</strong> and should not be shared with clients.</div>;
   const wrap=(title,children)=>(
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:500}}>
@@ -63,7 +70,7 @@ export function PrintModal({project,rev,settings,onClose}){
   const tplPicker=<div style={{marginBottom:14}}><label style={C.label}>Select template</label><select style={C.input} value={tplId} onChange={e=>setTplId(e.target.value)}>{settings.templates.map(t=><option key={t.id} value={t.id}>{t.name}{t.id===settings.defaultTemplateId?" (default)":""}</option>)}</select></div>;
   if(sub==="quotation")return wrap(`Quotation — ${rev.code||""}`,<>{tplPicker}<div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button style={C.btnS} onClick={()=>setSub(null)}>← Back</button><button style={C.btnS} onClick={()=>{exportQuotationCSV(project,rev);onClose();}}>⬇ CSV</button><button style={C.btnP} onClick={()=>{generatePDF(project,rev,settings,tplId);onClose();}}>📄 PDF</button></div></>);
   if(sub==="bom")return wrap(`BOM — ${rev.code||""}`,<><div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button style={C.btnS} onClick={()=>setSub(null)}>← Back</button><button style={C.btnS} onClick={()=>{exportBOMCSV(project,rev);onClose();}}>⬇ CSV</button><button style={C.btnP} onClick={()=>{generateBOMPDF(project,rev,settings);onClose();}}>📄 PDF</button></div></>);
-  if(sub==="detailed")return wrap(`Detailed Quotation — ${rev.code||""}`,<>{warn}<div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button style={C.btnS} onClick={()=>setSub(null)}>← Back</button><button style={C.btnS} onClick={()=>{exportDetailedCSV(project,rev);onClose();}}>⬇ CSV</button><button style={C.btnP} onClick={()=>{generateDetailedPDF(project,rev,settings);onClose();}}>📄 PDF</button></div></>);
+  if(sub==="detailed")return wrap(`Detailed Quotation — ${rev.code||""}`,<>{warn}{xlsxErr&&<p style={{margin:"0 0 10px",fontSize:12,color:"#c0392b"}}>{xlsxErr}</p>}<div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button style={C.btnS} onClick={()=>setSub(null)}>← Back</button><button style={C.btnS} onClick={()=>{exportDetailedCSV(project,rev);onClose();}}>⬇ CSV</button><button style={C.btnS} disabled={xlsxBusy} onClick={doDetailedExcel}>{xlsxBusy?"Generating…":"📊 Excel"}</button><button style={C.btnP} onClick={()=>{generateDetailedPDF(project,rev,settings);onClose();}}>📄 PDF</button></div></>);
   if(sub==="PartNumber")return wrap(`Quotation with P/N — ${rev.code||""}`,<>{warn}{tplPicker}<div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button style={C.btnS} onClick={()=>setSub(null)}>← Back</button><button style={C.btnS} onClick={()=>{exportPartNumCSV(project,rev);onClose();}}>⬇ CSV</button><button style={C.btnP} onClick={()=>{generatePartNumPDF(project,rev,settings,tplId);onClose();}}>📄 PDF</button></div></>); 
   
   return wrap("Export",<><div style={{display:"flex",flexDirection:"column",gap:10,marginBottom:14}}>
